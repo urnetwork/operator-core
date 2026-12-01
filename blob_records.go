@@ -64,4 +64,8 @@ type BlobProtection struct {
 type BlobLifecycleRule struct {
 	KeyPrefix string
 	TTL       time.Duration
+	// When positive, also expires the noncurrent versions that an expiry leaves behind on a versioned
+	// bucket, this long after they stop being current, so the bytes are reclaimed. Zero keeps them, as
+	// every rule before it did. The local backend keeps no versions and ignores it.
+	NoncurrentTTL time.Duration
 }
