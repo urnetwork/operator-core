@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 // QuotaRefusal's JSON, which every leg decodes (owner decision 251): case_id is there for a screen review's
@@ -62,6 +63,39 @@ func TestQuotaRefusalCarriesACaseOnlyWhenSet(t *testing.T) {
 		}
 		if want := (QuotaRefusal{LimitKey: "dns_entries", Limit: 5, Used: 5, Upgrade: true}); decoded != want {
 			t.Errorf("%s decodes as %+v, want %+v", body, decoded, want)
+		}
+	}
+}
+
+// QuotaLimits' grace fields (§20.7; owner decision 816): left out outside a grace, so an older body reads as it did,
+// and carried as grace_kind and grace_end_time inside one; the kinds are "", lapse and chosen.
+func TestQuotaLimitsGraceJson(t *testing.T) {
+	outside, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, Enforced: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"tier":"pro","limits":{},"enforced":true}`; string(outside) != want {
+		t.Fatalf("outside a grace: %s, want %s", outside, want)
+	}
+	end := time.Date(2027, 3, 6, 12, 0, 0, 0, time.UTC)
+	inside, err := json.Marshal(&QuotaLimits{Tier: "free", Limits: map[string]int64{}, GraceKind: QuotaGraceKindLapse, GraceEndTime: &end, StoredByteCount: 42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"tier":"free","limits":{},"enforced":false,"grace_kind":"lapse","grace_end_time":"2027-03-06T12:00:00Z","stored_byte_count":42}`
+	if string(inside) != want {
+		t.Fatalf("inside a grace: %s, want %s", inside, want)
+	}
+	var decoded QuotaLimits
+	if err := json.Unmarshal(inside, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.GraceKind != QuotaGraceKindLapse || decoded.GraceEndTime == nil || !decoded.GraceEndTime.Equal(end) || decoded.StoredByteCount != 42 {
+		t.Fatalf("decoded %+v", decoded)
+	}
+	for kind, valid := range map[string]bool{"": true, QuotaGraceKindLapse: true, QuotaGraceKindChosen: true, "Lapse": false, "paid": false} {
+		if QuotaGraceKindValid(kind) != valid {
+			t.Errorf("kind %q valid %t", kind, !valid)
 		}
 	}
 }

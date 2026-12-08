@@ -43,6 +43,46 @@ type QuotaLimits struct {
 	// closure floor and pacing apply whatever it says, since they hold while a network is spent, which is
 	// never dark. Absent reads false, so an older api's answer refuses nothing locally.
 	Enforced bool `json:"enforced"`
+	// A fall to Community inside its grace (§20.7; owner decision 816): QuotaGraceKindLapse or QuotaGraceKindChosen,
+	// the hosted store read-only meanwhile, paying or upgrading restoring all. "" and left out outside a grace. A
+	// grace whose kind the market has not given yet reads as a lapse.
+	GraceKind string `json:"grace_kind,omitempty"`
+	// When the hosted copies are deleted, from which an Owner's devices count the days left; nil outside a grace.
+	GraceEndTime *time.Time `json:"grace_end_time,omitempty"`
+	// The network's hosted stored-byte count, api-13's, which §11.12's wizard reads as the hosted room
+	// (storage-plan-wizard-hosted-room, QD-1581). Never a local store's bytes.
+	StoredByteCount int64 `json:"stored_byte_count,omitempty"`
+}
+
+// §20.7's grace kinds, network_quota_state.grace_kind's values.
+const (
+	// A payment lapsed: 90 days, its mail deposits landing within the paid limit.
+	QuotaGraceKindLapse = "lapse"
+	// A chosen downgrade: 30 days, nothing new landing.
+	QuotaGraceKindChosen = "chosen"
+)
+
+// Whether kind is one QuotaLimits.GraceKind may hold: "", lapse or chosen.
+func QuotaGraceKindValid(kind string) bool {
+	switch kind {
+	case "", QuotaGraceKindLapse, QuotaGraceKindChosen:
+		return true
+	}
+	return false
+}
+
+// A network in a downgrade's grace on the over-limit list (§20.7): evs keeps its hosted store read-only, refusing
+// with Refusal, and takes a lapse's mail deposits while MailRefusal is nil.
+type QuotaGrace struct {
+	// QuotaGraceKindLapse or QuotaGraceKindChosen; "" while the kind is not known yet, read as a lapse.
+	Kind string
+	// When the hosted copies are deleted.
+	EndTime time.Time
+	// The refusal for anything that adds payload: {storage, 0, count, upgrade true}.
+	Refusal *QuotaRefusal
+	// The refusal for a mail deposit: nil for a lapse under its paid limit, which takes the deposit; the paid
+	// limit's refusal past it; Refusal for a chosen downgrade.
+	MailRefusal *QuotaRefusal
 }
 
 // One producer's window of usage, sent every 60 s and flushed on SIGTERM. A producer retries an
@@ -82,6 +122,8 @@ type QuotaOverLimit struct {
 	// Spent, with no balance left: new streams get quota and a Find names no ticket (§9.6), and evs
 	// refuses as above (§20.6).
 	SpentNetworkIdRefusals map[connect.Id]*QuotaRefusal
+	// In a downgrade's grace, whatever enforce_sidecar_limits says (§20.7): their hosted stores read-only.
+	GraceNetworks map[connect.Id]*QuotaGrace
 }
 
 // §20.7. Producers cache limits 5 s. A zero network, debit or batch id is the caller's bug and an error,
