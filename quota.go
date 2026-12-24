@@ -58,7 +58,20 @@ type QuotaLimits struct {
 	// retried past Pro's grace. nil and left out where the answerer does not say, an api before this field: unknown,
 	// never the network's own.
 	StorageHosted *bool `json:"storage_hosted,omitempty"`
+	// By which rule, where the plan keeps no hosted storage (§20.7): QuotaStorageRuleLocalStore or
+	// QuotaStorageRuleStays. "" and left out on a compute plan and a Team, and where the answerer does not say. It is
+	// for what a screen says: where the store is, StorageHosted alone decides.
+	StorageRule string `json:"storage_rule,omitempty"`
 }
+
+// QuotaLimits.StorageRule's values.
+const (
+	// The network keeps its own storage: its log and files are on its own devices.
+	QuotaStorageRuleLocalStore = "local_store"
+	// Our servers already held the network's log and files when the rule came, or when its plan ended, and they stay
+	// there with everything they do until the person brings them home. No screen asks to move them meanwhile.
+	QuotaStorageRuleStays = "stays"
+)
 
 // §20.7's grace kinds, network_quota_state.grace_kind's values.
 const (

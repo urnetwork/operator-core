@@ -93,6 +93,30 @@ func TestQuotaLimitsStorageHostedJson(t *testing.T) {
 	}
 }
 
+// QuotaLimits' StorageRule (§20.7): carried as storage_rule beside storage_hosted, and left out where the plan itself
+// keeps the storage hosted or the answerer does not say.
+func TestQuotaLimitsStorageRuleJson(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		hosted *bool
+		rule   string
+		body   string
+	}{
+		{hosted: &yes, rule: "", body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":true}`},
+		{hosted: &yes, rule: QuotaStorageRuleStays, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":true,"storage_rule":"stays"}`},
+		{hosted: &no, rule: QuotaStorageRuleLocalStore, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":false,"storage_rule":"local_store"}`},
+	} {
+		body, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, StorageHosted: c.hosted, StorageRule: c.rule})
+		if err != nil || string(body) != c.body {
+			t.Fatalf("%s, %v, want %s", body, err, c.body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal(body, decoded); err != nil || decoded.StorageRule != c.rule {
+			t.Errorf("%s decodes as %q, %v", body, decoded.StorageRule, err)
+		}
+	}
+}
+
 // QuotaLimits' grace fields (§20.7; owner decision 816): left out outside a grace, so an older body reads as it did,
 // and carried as grace_kind and grace_end_time inside one; the kinds are "", lapse and chosen.
 func TestQuotaLimitsGraceJson(t *testing.T) {
