@@ -52,6 +52,12 @@ type QuotaLimits struct {
 	// The network's hosted stored-byte count, api-13's, which §11.12's wizard reads as the hosted room
 	// (storage-plan-wizard-hosted-room, QD-1581). Never a local store's bytes.
 	StoredByteCount int64 `json:"stored_byte_count,omitempty"`
+	// Whether the network's current store and its log are hosted, a compute plan's or a Team's, or kept by the network
+	// itself, Community's and Pro's without a compute plan (§20.7; DESIGN-COMPUTE.md §48.11). api answers it from
+	// the plan, which Tier alone does not tell: a compute plan's network reads "pro", and "free" while its payment is
+	// retried past Pro's grace. nil and left out where the answerer does not say, an api before this field: unknown,
+	// never the network's own.
+	StorageHosted *bool `json:"storage_hosted,omitempty"`
 }
 
 // §20.7's grace kinds, network_quota_state.grace_kind's values.

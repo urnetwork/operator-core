@@ -67,6 +67,32 @@ func TestQuotaRefusalCarriesACaseOnlyWhenSet(t *testing.T) {
 	}
 }
 
+// QuotaLimits' StorageHosted (§20.7): each answer is carried, false too, and one that does not say is told apart from
+// false, so an older api's answer never reads as a network that keeps its own storage.
+func TestQuotaLimitsStorageHostedJson(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		hosted *bool
+		body   string
+	}{
+		{hosted: nil, body: `{"tier":"pro","limits":{},"enforced":false}`},
+		{hosted: &yes, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":true}`},
+		{hosted: &no, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":false}`},
+	} {
+		body, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, StorageHosted: c.hosted})
+		if err != nil || string(body) != c.body {
+			t.Fatalf("%s, %v, want %s", body, err, c.body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal(body, decoded); err != nil {
+			t.Fatal(err)
+		}
+		if (decoded.StorageHosted == nil) != (c.hosted == nil) || c.hosted != nil && *decoded.StorageHosted != *c.hosted {
+			t.Errorf("%s decodes as %v", body, decoded.StorageHosted)
+		}
+	}
+}
+
 // QuotaLimits' grace fields (§20.7; owner decision 816): left out outside a grace, so an older body reads as it did,
 // and carried as grace_kind and grace_end_time inside one; the kinds are "", lapse and chosen.
 func TestQuotaLimitsGraceJson(t *testing.T) {
