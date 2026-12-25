@@ -68,6 +68,11 @@ type QuotaLimits struct {
 	StorageRule string `json:"storage_rule,omitempty"`
 	// Set while the network's storage may still be on its way here from its own devices: its log came that way.
 	Move *QuotaStorageMove `json:"move,omitempty"`
+	// GET /sidecar/limits alone says it: the network's payments of the last 400 days came from outside the EEA and the
+	// UK, every one whose country is known, and at least one is (DESIGN-COMPUTE.md §59.6). Never which country. False
+	// and left out where one came from inside, where none says, and where the answerer does not know the field: a
+	// device then holds the network to the rule for the EEA and the UK.
+	BilledOutsideEeaUk bool `json:"billed_outside_eea_uk,omitempty"`
 }
 
 // How the storage of a network whose log came to us from its own devices goes on moving here (DESIGN.md §11.13.1's

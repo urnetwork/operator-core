@@ -117,6 +117,27 @@ func TestQuotaLimitsStorageRuleJson(t *testing.T) {
 	}
 }
 
+// QuotaLimits' BilledOutsideEeaUk (DESIGN-COMPUTE.md §59.6): written only when true, so an older answerer's body reads
+// as "inside or not known", and an older device's as it did.
+func TestQuotaLimitsBilledOutsideEeaUkJson(t *testing.T) {
+	for _, c := range []struct {
+		outside bool
+		body    string
+	}{
+		{outside: false, body: `{"tier":"pro","limits":{},"enforced":false}`},
+		{outside: true, body: `{"tier":"pro","limits":{},"enforced":false,"billed_outside_eea_uk":true}`},
+	} {
+		body, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, BilledOutsideEeaUk: c.outside})
+		if err != nil || string(body) != c.body {
+			t.Fatalf("%s, %v, want %s", body, err, c.body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal(body, decoded); err != nil || decoded.BilledOutsideEeaUk != c.outside {
+			t.Errorf("%s decodes as %t, %v", body, decoded.BilledOutsideEeaUk, err)
+		}
+	}
+}
+
 // QuotaLimits' grace fields (§20.7; owner decision 816): left out outside a grace, so an older body reads as it did,
 // and carried as grace_kind and grace_end_time inside one; the kinds are "", lapse and chosen.
 func TestQuotaLimitsGraceJson(t *testing.T) {
