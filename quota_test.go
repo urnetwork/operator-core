@@ -138,6 +138,23 @@ func TestQuotaLimitsBilledOutsideEeaUkJson(t *testing.T) {
 	}
 }
 
+// QuotaLimits' StorageMoveOpen: written only when true, so an older answerer's body reads as closed.
+func TestQuotaLimitsStorageMoveOpenJson(t *testing.T) {
+	for body, open := range map[string]bool{
+		`{"tier":"pro","limits":{},"enforced":false}`:                          false,
+		`{"tier":"pro","limits":{},"enforced":false,"storage_move_open":true}`: true,
+	} {
+		written, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, StorageMoveOpen: open})
+		if err != nil || string(written) != body {
+			t.Fatalf("%s, %v, want %s", written, err, body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal([]byte(body), decoded); err != nil || decoded.StorageMoveOpen != open {
+			t.Errorf("%s decodes as %t, %v", body, decoded.StorageMoveOpen, err)
+		}
+	}
+}
+
 // QuotaLimits' grace fields (§20.7; owner decision 816): left out outside a grace, so an older body reads as it did,
 // and carried as grace_kind and grace_end_time inside one; the kinds are "", lapse and chosen.
 func TestQuotaLimitsGraceJson(t *testing.T) {
