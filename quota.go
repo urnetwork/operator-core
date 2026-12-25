@@ -73,6 +73,9 @@ type QuotaLimits struct {
 	// and left out where one came from inside, where none says, and where the answerer does not know the field: a
 	// device then holds the network to the rule for the EEA and the UK.
 	BilledOutsideEeaUk bool `json:"billed_outside_eea_uk,omitempty"`
+	// GET /sidecar/limits alone says it: whether the network can move the storage of its own devices here now. False and
+	// left out while the move is closed, and where the answerer does not know the field: no screen offers one then.
+	StorageMoveOpen bool `json:"storage_move_open,omitempty"`
 }
 
 // How the storage of a network whose log came to us from its own devices goes on moving here (DESIGN.md §11.13.1's
