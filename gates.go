@@ -141,7 +141,7 @@ type Format2Mode string
 const (
 	// Logs each candidate, or runs a drop job through verify, and deletes nothing.
 	Format2Observe Format2Mode = "observe"
-	// Deletes, after the mode's soak (D-TEST-12, D-TEST-18).
+	// Deletes.
 	Format2On Format2Mode = "on"
 )
 
@@ -153,27 +153,16 @@ func ParseFormat2Mode(mode string) Format2Mode {
 	return Format2Observe
 }
 
-// §11.6's format 2 gate: networks whose pushes may carry format 2, and v1's purge and drop modes. The zero
-// value admits nothing and deletes nothing.
+// Whether format 2's purge and its drops delete. Format 2 itself has no gate: it is every store's format. The zero
+// value deletes nothing.
 type Format2Gate struct {
-	gate  ServiceGate
 	purge Format2Mode
 	drop  Format2Mode
 }
 
-// The gate as the file sets it, its modes read by ParseFormat2Mode.
-func NewFormat2Gate(gate ServiceGate, purge string, drop string) Format2Gate {
-	return Format2Gate{gate: gate, purge: ParseFormat2Mode(purge), drop: ParseFormat2Mode(drop)}
-}
-
-// Whether the network's pushes may carry format 2.
-func (self Format2Gate) Admits(networkId connect.Id) bool {
-	return self.gate.Admits(networkId)
-}
-
-// The gate's networks and percent, as every other gate's.
-func (self Format2Gate) Gate() ServiceGate {
-	return self.gate
+// The modes as the file sets them, read by ParseFormat2Mode.
+func NewFormat2Gate(purge string, drop string) Format2Gate {
+	return Format2Gate{purge: ParseFormat2Mode(purge), drop: ParseFormat2Mode(drop)}
 }
 
 // Whether purge deletes or only logs its candidates. The zero value observes.

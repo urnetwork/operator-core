@@ -153,7 +153,7 @@ func TestServiceGateAdmitsListedAndBucketedNetworksOnlyWhileEnabled(t *testing.T
 }
 
 func TestFormat2GateObservesUnlessExactlyOn(t *testing.T) {
-	gate := NewFormat2Gate(NewServiceGate(true, true, nil, 100), "on", "On")
+	gate := NewFormat2Gate("on", "On")
 	if gate.Purge() != Format2On || gate.Drop() != Format2Observe {
 		t.Errorf("purge %s, drop %s", gate.Purge(), gate.Drop())
 	}
