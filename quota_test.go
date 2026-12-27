@@ -67,6 +67,94 @@ func TestQuotaRefusalCarriesACaseOnlyWhenSet(t *testing.T) {
 	}
 }
 
+// QuotaLimits' StorageHosted (§20.7): each answer is carried, false too, and one that does not say is told apart from
+// false, so an older api's answer never reads as a network that keeps its own storage.
+func TestQuotaLimitsStorageHostedJson(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		hosted *bool
+		body   string
+	}{
+		{hosted: nil, body: `{"tier":"pro","limits":{},"enforced":false}`},
+		{hosted: &yes, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":true}`},
+		{hosted: &no, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":false}`},
+	} {
+		body, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, StorageHosted: c.hosted})
+		if err != nil || string(body) != c.body {
+			t.Fatalf("%s, %v, want %s", body, err, c.body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal(body, decoded); err != nil {
+			t.Fatal(err)
+		}
+		if (decoded.StorageHosted == nil) != (c.hosted == nil) || c.hosted != nil && *decoded.StorageHosted != *c.hosted {
+			t.Errorf("%s decodes as %v", body, decoded.StorageHosted)
+		}
+	}
+}
+
+// QuotaLimits' StorageRule (§20.7): carried as storage_rule beside storage_hosted, and left out where the plan itself
+// keeps the storage hosted or the answerer does not say.
+func TestQuotaLimitsStorageRuleJson(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		hosted *bool
+		rule   string
+		body   string
+	}{
+		{hosted: &yes, rule: "", body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":true}`},
+		{hosted: &yes, rule: QuotaStorageRuleStays, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":true,"storage_rule":"stays"}`},
+		{hosted: &no, rule: QuotaStorageRuleLocalStore, body: `{"tier":"pro","limits":{},"enforced":false,"storage_hosted":false,"storage_rule":"local_store"}`},
+	} {
+		body, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, StorageHosted: c.hosted, StorageRule: c.rule})
+		if err != nil || string(body) != c.body {
+			t.Fatalf("%s, %v, want %s", body, err, c.body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal(body, decoded); err != nil || decoded.StorageRule != c.rule {
+			t.Errorf("%s decodes as %q, %v", body, decoded.StorageRule, err)
+		}
+	}
+}
+
+// QuotaLimits' BilledOutsideEeaUk (DESIGN-COMPUTE.md §59.6): written only when true, so an older answerer's body reads
+// as "inside or not known", and an older device's as it did.
+func TestQuotaLimitsBilledOutsideEeaUkJson(t *testing.T) {
+	for _, c := range []struct {
+		outside bool
+		body    string
+	}{
+		{outside: false, body: `{"tier":"pro","limits":{},"enforced":false}`},
+		{outside: true, body: `{"tier":"pro","limits":{},"enforced":false,"billed_outside_eea_uk":true}`},
+	} {
+		body, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, BilledOutsideEeaUk: c.outside})
+		if err != nil || string(body) != c.body {
+			t.Fatalf("%s, %v, want %s", body, err, c.body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal(body, decoded); err != nil || decoded.BilledOutsideEeaUk != c.outside {
+			t.Errorf("%s decodes as %t, %v", body, decoded.BilledOutsideEeaUk, err)
+		}
+	}
+}
+
+// QuotaLimits' StorageMoveOpen: written only when true, so an older answerer's body reads as closed.
+func TestQuotaLimitsStorageMoveOpenJson(t *testing.T) {
+	for body, open := range map[string]bool{
+		`{"tier":"pro","limits":{},"enforced":false}`:                          false,
+		`{"tier":"pro","limits":{},"enforced":false,"storage_move_open":true}`: true,
+	} {
+		written, err := json.Marshal(&QuotaLimits{Tier: "pro", Limits: map[string]int64{}, StorageMoveOpen: open})
+		if err != nil || string(written) != body {
+			t.Fatalf("%s, %v, want %s", written, err, body)
+		}
+		decoded := &QuotaLimits{}
+		if err := json.Unmarshal([]byte(body), decoded); err != nil || decoded.StorageMoveOpen != open {
+			t.Errorf("%s decodes as %t, %v", body, decoded.StorageMoveOpen, err)
+		}
+	}
+}
+
 // QuotaLimits' grace fields (§20.7; owner decision 816): left out outside a grace, so an older body reads as it did,
 // and carried as grace_kind and grace_end_time inside one; the kinds are "", lapse and chosen.
 func TestQuotaLimitsGraceJson(t *testing.T) {

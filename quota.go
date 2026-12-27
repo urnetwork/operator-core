@@ -24,6 +24,9 @@ type QuotaRefusal struct {
 	// For limit_key screen_review alone: the review case, in its canonical uuid form, that the refusal opened or
 	// joined, so the network can name it (QD-235, QD-1014). Empty, and left out, for every other limit.
 	CaseId string `json:"case_id,omitempty"`
+	// When the limit ends by itself, in Unix milliseconds: the end of a network's first seven days, whose lower limits
+	// no plan lifts (owner decision 1509). 0, and left out, for every limit with no such end.
+	UntilMs int64 `json:"until_ms,omitempty"`
 }
 
 // A network's effective limits after its network_sidecar_limit rows (NetworkSidecarLimits, §20.5):
@@ -52,7 +55,66 @@ type QuotaLimits struct {
 	// The network's hosted stored-byte count, api-13's, which §11.12's wizard reads as the hosted room
 	// (storage-plan-wizard-hosted-room, QD-1581). Never a local store's bytes.
 	StoredByteCount int64 `json:"stored_byte_count,omitempty"`
+	// What the network stores there without credit, in bytes: 10 GB on Pro and on a compute plan, a Team's for each paid
+	// seat together, and room for the settings alone where nothing is paid (owner decision 1341). What lies above it is
+	// paid from the credit. -1 is no end. Absent where nothing of the network lies there.
+	StorageIncluded int64 `json:"storage_included,omitempty"`
+	// Whether the network's current store and its log are hosted, a compute plan's or a Team's, or kept by the network
+	// itself, Community's and Pro's without a compute plan (§20.7; DESIGN-COMPUTE.md §48.11). api answers it from
+	// the plan, which Tier alone does not tell: a compute plan's network reads "pro", and "free" while its payment is
+	// retried past Pro's grace. nil and left out where the answerer does not say, an api before this field: unknown,
+	// never the network's own.
+	StorageHosted *bool `json:"storage_hosted,omitempty"`
+	// By which rule, where the plan keeps no hosted storage (§20.7): QuotaStorageRuleLocalStore or
+	// QuotaStorageRuleStays. "" and left out on a compute plan and a Team, and where the answerer does not say. It is
+	// for what a screen says: where the store is, StorageHosted alone decides.
+	StorageRule string `json:"storage_rule,omitempty"`
+	// Set while the network's storage may still be on its way here from its own devices: its log came that way.
+	Move *QuotaStorageMove `json:"move,omitempty"`
+	// GET /sidecar/limits alone says it: the network's payments of the last 400 days came from outside the EEA and the
+	// UK, every one whose country is known, and at least one is (DESIGN-COMPUTE.md §59.6). Never which country. False
+	// and left out where one came from inside, where none says, and where the answerer does not know the field: a
+	// device then holds the network to the rule for the EEA and the UK.
+	BilledOutsideEeaUk bool `json:"billed_outside_eea_uk,omitempty"`
+	// GET /sidecar/limits alone says it: whether the network can move the storage of its own devices here now. False and
+	// left out while the move is closed, and where the answerer does not know the field: no screen offers one then.
+	StorageMoveOpen bool `json:"storage_move_open,omitempty"`
+	// GET /sidecar/limits alone says it: how many devices of the network count now against Limits' concurrent_clients,
+	// the most it may have connected at once (owner decision 1515). nil and left out where the count didn't read, where
+	// nothing counts, and where the answerer does not know the field: a program then refuses nothing by it.
+	DevicesConnected *int64 `json:"devices_connected,omitempty"`
+	// GET /sidecar/limits alone says it: when the network's first seven days end, whose lower limits (publishes, DNS
+	// entries) no plan lifts. nil and left out once they are over, and where the answerer does not know the field.
+	FirstDaysEndTime *time.Time `json:"first_days_end_time,omitempty"`
 }
+
+// How the storage of a network whose log came to us from its own devices goes on moving here (DESIGN.md §11.13.1's
+// moves row): what a device reads before it sends the next repo, and what a page says while none goes.
+type QuotaStorageMove struct {
+	// Whether files are taken now: the plan that holds them here is paid, and the credit covers more than what is stored.
+	Files bool `json:"files"`
+	// Why not: QuotaStorageMoveWaitPayment or QuotaStorageMoveWaitCredit. "" while files are taken.
+	Wait string `json:"wait"`
+	// What the credit lacks for what is stored here already, in nano-USD. 0 where it lacks nothing.
+	MissingNanoUsd int64 `json:"missing_nano_usd,omitempty"`
+	// How many more bytes the credit covers. A repo that does not fit is not sent.
+	RoomByteCount int64 `json:"room_byte_count,omitempty"`
+}
+
+// QuotaStorageMove.Wait's values: no plan that holds files here is paid, or the credit covers no more bytes.
+const (
+	QuotaStorageMoveWaitPayment = "payment"
+	QuotaStorageMoveWaitCredit  = "credit"
+)
+
+// QuotaLimits.StorageRule's values.
+const (
+	// The network keeps its own storage: its log and files are on its own devices.
+	QuotaStorageRuleLocalStore = "local_store"
+	// Our servers already held the network's log and files when the rule came, or when its plan ended, and they stay
+	// there with everything they do until the person brings them home. No screen asks to move them meanwhile.
+	QuotaStorageRuleStays = "stays"
+)
 
 // §20.7's grace kinds, network_quota_state.grace_kind's values.
 const (
