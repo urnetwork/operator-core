@@ -67,14 +67,23 @@ func TestIdJsonIsOneEncodingByValueAndPointer(t *testing.T) {
 	}
 }
 
-func TestIdJsonTakesUppercaseHex(t *testing.T) {
+// With dashes and without, in either case, from JSON and from a database's text (owner decision 1740).
+func TestIdReadsEachFormOfItsText(t *testing.T) {
 	id := Id(connect.NewId())
-	var decoded Id
-	if err := json.Unmarshal([]byte(`"`+strings.ToUpper(id.String())+`"`), &decoded); err != nil {
-		t.Fatal(err)
+	dashed := id.String()
+	digits := strings.ReplaceAll(dashed, "-", "")
+	for _, text := range []string{dashed, digits, strings.ToUpper(dashed), strings.ToUpper(digits)} {
+		var decoded, scanned Id
+		if err := json.Unmarshal([]byte(`"`+text+`"`), &decoded); err != nil || decoded != id {
+			t.Errorf("%s decoded to %v, %v", text, decoded, err)
+		}
+		if err := scanned.Scan(text); err != nil || scanned != id {
+			t.Errorf("%s scanned to %v, %v", text, scanned, err)
+		}
 	}
-	if decoded != id {
-		t.Errorf("decoded %v, want %v", decoded, id)
+	var scanned Id
+	if err := scanned.Scan(strings.Replace(dashed, "-", "x", 1)); err == nil {
+		t.Errorf("a separator that is no dash scanned to %v", scanned)
 	}
 }
 
@@ -102,8 +111,8 @@ func TestIdJsonRefusesServerIdsRefusalsInItsWords(t *testing.T) {
 	}
 }
 
-// sidecar.Id's refusals, which server.Id let through: an unquoted value, a separator connect drops
-// unread, and a byte hex refuses, none of which the error repeats (I-13).
+// sidecar.Id's refusals, which server.Id let through: an unquoted value, a separator that is no dash, and a
+// byte hex refuses, none of which the error repeats (I-13).
 func TestIdJsonRefusesSidecarIdsRefusalsWithoutEchoingThem(t *testing.T) {
 	for _, src := range []string{
 		`x01234567-89ab-cdef-fedc-ba9876543210x`,
@@ -114,8 +123,12 @@ func TestIdJsonRefusesSidecarIdsRefusalsWithoutEchoingThem(t *testing.T) {
 		`"01234567-89ab-cdefxfedc-ba9876543210"`,
 		`"01234567-89ab-cdef-fedcxba9876543210"`,
 		`"g1234567-89ab-cdef-fedc-ba9876543210"`,
+		`"g123456789abcdeffedcba9876543210"`,
+		`"0123456789abcdeffedcba9876\u0030"`,
+		`x0123456789abcdeffedcba9876543210x`,
 		// 38 digits: valid JSON, a number, which server.Id once read as hex
 		`12345678901234567890123456789012345678`,
+		`1234567890123456789012345678901234`,
 	} {
 		id := Id{7}
 		err := id.UnmarshalJSON([]byte(src))

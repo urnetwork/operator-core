@@ -98,27 +98,22 @@ func (self Id) MarshalJSON() ([]byte, error) {
 	return buff.Bytes(), nil
 }
 
-// Takes a quoted id in the dashed form and refuses everything else, JSON null included. This is the
-// union of what server.Id and sidecar.Id refused before they became this type: server's null and length
-// refusals keep its words, and sidecar's own refusals, an unquoted value and a separator other than a dash
-// that connect would drop unread, answer ErrInvalidId. Every refusal matches ErrInvalidId, and none repeats
-// its input, which may not be an id at all (I-13). A field absent from the JSON never reaches this, so it
-// keeps its value, the zero id in a fresh struct: a reader of a required id compares it to Id{}.
+// Takes a quoted id in connect.ParseId's two forms, with dashes or without (owner decision 1740), and refuses
+// everything else, JSON null included. A null and a wrong length keep server.Id's words, and an unquoted value,
+// a separator other than a dash and a byte hex refuses answer ErrInvalidId. Every refusal matches ErrInvalidId,
+// and none repeats its input, which may not be an id at all (I-13). A field absent from the JSON never reaches
+// this, so it keeps its value, the zero id in a fresh struct: a reader of a required id compares it to Id{}.
 func (self *Id) UnmarshalJSON(src []byte) error {
 	if bytes.Equal(src, []byte("null")) {
 		return &invalidIdError{message: "Unmarshal with nil source not supported by Id (use *Id)"}
 	}
-	if len(src) != 38 {
+	if len(src) != 34 && len(src) != 38 {
 		return &invalidIdError{message: fmt.Sprintf("invalid length for UUID: %v", len(src))}
 	}
-	if src[0] != '"' || src[37] != '"' {
+	if src[0] != '"' || src[len(src)-1] != '"' {
 		return ErrInvalidId
 	}
-	idStr := string(src[1:37])
-	if idStr[8] != '-' || idStr[13] != '-' || idStr[18] != '-' || idStr[23] != '-' {
-		return ErrInvalidId
-	}
-	id, err := connect.ParseId(idStr)
+	id, err := connect.ParseId(string(src[1 : len(src)-1]))
 	if err != nil {
 		// connect's error names the byte it refused, which is input
 		return ErrInvalidId
